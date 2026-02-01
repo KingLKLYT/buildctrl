@@ -1,10 +1,31 @@
-import React, { useMemo } from 'react';
-import { View, StyleSheet, Dimensions } from 'react-native';
-import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
+import React, { useMemo, useState, useEffect } from 'react';
+import { View, StyleSheet, Dimensions, Platform } from 'react-native';
 import { Colors } from '../constants/theme';
 import { FeatureFlags } from '../config/features';
 
-const { width, height } = Dimensions.get('window');
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
+
+// Only import SVG on client side
+let Svg: any = null;
+let Circle: any = null;
+let Line: any = null;
+let Defs: any = null;
+let RadialGradient: any = null;
+let Stop: any = null;
+
+if (Platform.OS !== 'web' || typeof window !== 'undefined') {
+  try {
+    const svg = require('react-native-svg');
+    Svg = svg.Svg;
+    Circle = svg.Circle;
+    Line = svg.Line;
+    Defs = svg.Defs;
+    RadialGradient = svg.RadialGradient;
+    Stop = svg.Stop;
+  } catch (e) {
+    // SVG not available
+  }
+}
 
 interface CircuitDot {
   id: number;
@@ -24,35 +45,40 @@ interface CircuitLine {
 }
 
 export default function CircuitBackground() {
-  // If circuit background is disabled, render simple background
-  if (!FeatureFlags.ENABLE_CIRCUIT_BACKGROUND) {
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  // If circuit background is disabled or not mounted, render simple background
+  if (!FeatureFlags.ENABLE_CIRCUIT_BACKGROUND || !isMounted || !Svg) {
     return <View style={styles.container} />;
   }
 
-  // Generate circuit pattern data (memoized for performance)
-  const { dots, lines } = useMemo(() => {
-    const generatedDots: CircuitDot[] = [];
-    const generatedLines: CircuitLine[] = [];
-
-    // Generate glowing dots
-    for (let i = 0; i < 25; i++) {
-      generatedDots.push({
+  // Generate circuit pattern data
+  const dots: CircuitDot[] = useMemo(() => {
+    const generated: CircuitDot[] = [];
+    for (let i = 0; i < 20; i++) {
+      generated.push({
         id: i,
-        cx: Math.random() * width,
-        cy: Math.random() * height,
+        cx: Math.random() * SCREEN_WIDTH,
+        cy: Math.random() * SCREEN_HEIGHT,
         r: Math.random() * 3 + 1.5,
         opacity: Math.random() * 0.5 + 0.2,
       });
     }
+    return generated;
+  }, []);
 
-    // Generate circuit lines
-    for (let i = 0; i < 12; i++) {
-      const startX = Math.random() * width;
-      const startY = Math.random() * height;
+  const lines: CircuitLine[] = useMemo(() => {
+    const generated: CircuitLine[] = [];
+    for (let i = 0; i < 10; i++) {
+      const startX = Math.random() * SCREEN_WIDTH;
+      const startY = Math.random() * SCREEN_HEIGHT;
       const isHorizontal = Math.random() > 0.5;
       const length = Math.random() * 80 + 40;
-
-      generatedLines.push({
+      generated.push({
         id: i,
         x1: startX,
         y1: startY,
@@ -61,13 +87,12 @@ export default function CircuitBackground() {
         opacity: Math.random() * 0.2 + 0.05,
       });
     }
-
-    return { dots: generatedDots, lines: generatedLines };
+    return generated;
   }, []);
 
   return (
     <View style={styles.container}>
-      <Svg width={width} height={height} style={styles.svg}>
+      <Svg width={SCREEN_WIDTH} height={SCREEN_HEIGHT} style={styles.svg}>
         <Defs>
           <RadialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
             <Stop offset="0%" stopColor={Colors.accent} stopOpacity="0.8" />
@@ -92,7 +117,6 @@ export default function CircuitBackground() {
         {/* Glowing Dots */}
         {dots.map((dot) => (
           <React.Fragment key={`dot-${dot.id}`}>
-            {/* Glow effect */}
             <Circle
               cx={dot.cx}
               cy={dot.cy}
@@ -100,7 +124,6 @@ export default function CircuitBackground() {
               fill="url(#dotGlow)"
               opacity={dot.opacity * 0.5}
             />
-            {/* Core dot */}
             <Circle
               cx={dot.cx}
               cy={dot.cy}
