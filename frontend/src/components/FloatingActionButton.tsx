@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Animated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  interpolate,
+} from 'react-native-reanimated';
 import { Colors, Spacing, FontSize } from '../constants/theme';
-import { FeatureFlags, shouldAnimate } from '../config/features';
+import { FeatureFlags } from '../config/features';
 
 interface FABProps {
   onPress: () => void;
@@ -16,29 +23,50 @@ const RADIAL_OPTIONS = [
   { id: 'remix', icon: 'git-branch', label: 'Remix', color: '#9C27B0' },
 ];
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export default function FloatingActionButton({ onPress, onLongPressOption }: FABProps) {
   const [showRadial, setShowRadial] = useState(false);
+  const scale = useSharedValue(0);
+  const rotation = useSharedValue(0);
 
   const handleLongPress = () => {
     setShowRadial(true);
+    scale.value = withSpring(1, { damping: 12, stiffness: 150 });
+    rotation.value = withTiming(1, { duration: 250 });
   };
 
   const closeRadial = () => {
-    setShowRadial(false);
+    scale.value = withTiming(0, { duration: 200 });
+    rotation.value = withTiming(0, { duration: 200 });
+    setTimeout(() => setShowRadial(false), 200);
   };
 
   const handleOptionPress = (optionId: string) => {
     closeRadial();
-    onLongPressOption(optionId);
+    setTimeout(() => onLongPressOption(optionId), 250);
   };
 
-  // Static positions for radial menu (Expo Go safe - no complex animations)
-  const getOptionPosition = (index: number) => {
+  // Animated rotation style for FAB icon
+  const rotationStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${interpolate(rotation.value, [0, 1], [0, 45])}deg` }],
+  }));
+
+  // Get animated style for each radial option
+  const getRadialStyle = (index: number) => {
     const angle = (-180 + index * 45) * (Math.PI / 180);
     const radius = 100;
-    const x = Math.cos(angle) * radius;
-    const y = Math.sin(angle) * radius;
-    return { x, y };
+    const targetX = Math.cos(angle) * radius;
+    const targetY = Math.sin(angle) * radius;
+
+    return useAnimatedStyle(() => ({
+      transform: [
+        { translateX: interpolate(scale.value, [0, 1], [0, targetX]) },
+        { translateY: interpolate(scale.value, [0, 1], [0, targetY]) },
+        { scale: scale.value },
+      ],
+      opacity: scale.value,
+    }));
   };
 
   return (
@@ -51,9 +79,9 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
         delayLongPress={400}
         activeOpacity={0.8}
       >
-        <View style={showRadial ? styles.rotated : undefined}>
+        <Animated.View style={rotationStyle}>
           <Ionicons name={showRadial ? 'close' : 'add'} size={32} color={Colors.text} />
-        </View>
+        </Animated.View>
       </TouchableOpacity>
 
       {/* Radial Menu Modal */}
@@ -65,35 +93,31 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
       >
         <Pressable style={styles.overlay} onPress={closeRadial}>
           <View style={styles.radialContainer}>
-            {RADIAL_OPTIONS.map((option, index) => {
-              const pos = getOptionPosition(index);
-
-              return (
-                <View
-                  key={option.id}
-                  style={[
-                    styles.radialOption,
-                    {
-                      transform: [{ translateX: pos.x }, { translateY: pos.y }],
-                      backgroundColor: option.color,
-                    },
-                  ]}
+            {RADIAL_OPTIONS.map((option, index) => (
+              <Animated.View
+                key={option.id}
+                style={[
+                  styles.radialOption,
+                  { backgroundColor: option.color },
+                  getRadialStyle(index),
+                ]}
+              >
+                <TouchableOpacity
+                  style={styles.radialOptionInner}
+                  onPress={() => handleOptionPress(option.id)}
                 >
-                  <TouchableOpacity
-                    style={styles.radialOptionInner}
-                    onPress={() => handleOptionPress(option.id)}
-                  >
-                    <Ionicons name={option.icon as any} size={24} color={Colors.text} />
-                    <Text style={styles.radialLabel}>{option.label}</Text>
-                  </TouchableOpacity>
-                </View>
-              );
-            })}
+                  <Ionicons name={option.icon as any} size={24} color={Colors.text} />
+                  <Text style={styles.radialLabel}>{option.label}</Text>
+                </TouchableOpacity>
+              </Animated.View>
+            ))}
 
             {/* Center close button */}
-            <TouchableOpacity style={styles.centerClose} onPress={closeRadial}>
-              <Ionicons name="close" size={28} color={Colors.text} />
-            </TouchableOpacity>
+            <Animated.View style={[styles.centerClose, useAnimatedStyle(() => ({ opacity: scale.value }))]}>
+              <TouchableOpacity onPress={closeRadial} style={styles.centerCloseInner}>
+                <Ionicons name="close" size={28} color={Colors.text} />
+              </TouchableOpacity>
+            </Animated.View>
           </View>
         </Pressable>
       </Modal>
@@ -112,16 +136,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    // Expo Go safe shadows (no complex shadow props)
+    shadowColor: Colors.primary,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 12,
     elevation: 8,
     zIndex: 100,
   },
-  rotated: {
-    transform: [{ rotate: '45deg' }],
-  },
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -138,7 +162,11 @@ const styles = StyleSheet.create({
     borderRadius: 35,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 5,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
   },
   radialOptionInner: {
     alignItems: 'center',
@@ -151,6 +179,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   centerClose: {
+    position: 'absolute',
     width: 56,
     height: 56,
     borderRadius: 28,
@@ -159,5 +188,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: Colors.cardBorder,
+  },
+  centerCloseInner: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

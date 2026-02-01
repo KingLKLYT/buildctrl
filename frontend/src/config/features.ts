@@ -1,38 +1,37 @@
 /**
  * Feature Flags for BUILDCTRL
  * 
- * EXPO_GO_SAFE: Default mode - no native modules, no complex animations
- * NATIVE_BUILD: Enable advanced features when running as native build
- * 
- * v0.1: All animations disabled for Expo Go stability
+ * Dev Build Mode - All features enabled for native builds
  */
 
 export const FeatureFlags = {
-  // Animation features - ALL DISABLED for Expo Go
-  ENABLE_REANIMATED: false,
-  ENABLE_COMPLEX_ANIMATIONS: false,
-  ENABLE_SPRING_ANIMATIONS: false,
+  // Animation features - ENABLED for Dev Build
+  ENABLE_REANIMATED: true,
+  ENABLE_COMPLEX_ANIMATIONS: true,
+  ENABLE_SPRING_ANIMATIONS: true,
   
   // Visual features
-  ENABLE_CIRCUIT_BACKGROUND: false, // Stubbed for v0.1
-  ENABLE_BLUR_EFFECTS: false,
+  ENABLE_CIRCUIT_BACKGROUND: true, // SVG-based circuit pattern
+  ENABLE_BLUR_EFFECTS: true,
   
   // Performance
-  ENABLE_NATIVE_DRIVER: false,
+  ENABLE_NATIVE_DRIVER: true,
   
-  // Runtime detection will be done at component level
-  IS_EXPO_GO: true, // Assume Expo Go for safety
-  IS_NATIVE_BUILD: false,
-  DEBUG_MODE: false,
+  // Runtime info
+  IS_EXPO_GO: false,
+  IS_NATIVE_BUILD: true,
+  DEBUG_MODE: __DEV__,
 };
 
 // Helper to check if animations should be enabled
-export const shouldAnimate = () => false;
+export const shouldAnimate = () => {
+  return FeatureFlags.ENABLE_COMPLEX_ANIMATIONS || FeatureFlags.ENABLE_SPRING_ANIMATIONS;
+};
 
 // Helper to get animation config
 export const getAnimationConfig = () => ({
-  useNativeDriver: false,
-  duration: 200,
+  useNativeDriver: FeatureFlags.ENABLE_NATIVE_DRIVER,
+  duration: 300,
 });
 
 export default FeatureFlags;
