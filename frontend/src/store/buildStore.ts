@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface BuildAttributes {
@@ -52,50 +53,68 @@ export interface Build {
 interface BuildStore {
   builds: Build[];
   savedBuildIds: string[];
+  hasHydrated: boolean;
+  setHasHydrated: (state: boolean) => void;
   addBuild: (build: Build) => void;
+  removeBuild: (buildId: string) => void;
   toggleSaveBuild: (buildId: string) => void;
   getSavedBuilds: () => Build[];
-  loadSavedIds: () => Promise<void>;
+  clearAllBuilds: () => void;
 }
 
-export const useBuildStore = create<BuildStore>((set, get) => ({
-  builds: [],
-  savedBuildIds: [],
-  
-  addBuild: (build) => set((state) => ({
-    builds: [build, ...state.builds]
-  })),
-  
-  toggleSaveBuild: async (buildId) => {
-    const { savedBuildIds } = get();
-    let newIds: string[];
-    
-    if (savedBuildIds.includes(buildId)) {
-      newIds = savedBuildIds.filter(id => id !== buildId);
-    } else {
-      newIds = [...savedBuildIds, buildId];
+export const useBuildStore = create<BuildStore>()(
+  persist(
+    (set, get) => ({
+      builds: [],
+      savedBuildIds: [],
+      hasHydrated: false,
+
+      setHasHydrated: (state) => set({ hasHydrated: state }),
+
+      addBuild: (build) =>
+        set((state) => ({
+          builds: [build, ...state.builds],
+        })),
+
+      removeBuild: (buildId) =>
+        set((state) => ({
+          builds: state.builds.filter((b) => b.id !== buildId),
+          savedBuildIds: state.savedBuildIds.filter((id) => id !== buildId),
+        })),
+
+      toggleSaveBuild: (buildId) => {
+        const { savedBuildIds } = get();
+        if (savedBuildIds.includes(buildId)) {
+          set({ savedBuildIds: savedBuildIds.filter((id) => id !== buildId) });
+        } else {
+          set({ savedBuildIds: [...savedBuildIds, buildId] });
+        }
+      },
+
+      getSavedBuilds: () => {
+        const { builds, savedBuildIds } = get();
+        return builds.filter((b) => savedBuildIds.includes(b.id));
+      },
+
+      clearAllBuilds: () =>
+        set({
+          builds: [],
+          savedBuildIds: [],
+        }),
+    }),
+    {
+      name: 'buildctrl-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
+      partialize: (state) => ({
+        builds: state.builds,
+        savedBuildIds: state.savedBuildIds,
+      }),
     }
-    
-    set({ savedBuildIds: newIds });
-    await AsyncStorage.setItem('savedBuildIds', JSON.stringify(newIds));
-  },
-  
-  getSavedBuilds: () => {
-    const { builds, savedBuildIds } = get();
-    return builds.filter(b => savedBuildIds.includes(b.id));
-  },
-  
-  loadSavedIds: async () => {
-    try {
-      const saved = await AsyncStorage.getItem('savedBuildIds');
-      if (saved) {
-        set({ savedBuildIds: JSON.parse(saved) });
-      }
-    } catch (e) {
-      console.log('Error loading saved ids:', e);
-    }
-  },
-}));
+  )
+);
 
 // Mock build generation logic
 export function generateBuild(
@@ -104,7 +123,7 @@ export function generateBuild(
   useCase: 'Rec' | 'Pro-Am' | 'NBA' | 'Custom'
 ): Build {
   const lowerPrompt = prompt.toLowerCase();
-  
+
   let name = 'Custom Build';
   let position = 'SG';
   let overall = Math.floor(Math.random() * 10) + 88;
@@ -116,7 +135,7 @@ export function generateBuild(
   let metaLongevity = 'Season-Long';
   let teamDependency = 'Moderate';
   let insight = 'A balanced build that can contribute in multiple ways.';
-  
+
   // Prime D Rose detection
   if (lowerPrompt.includes('rose') || lowerPrompt.includes('drose') || lowerPrompt.includes('prime')) {
     name = 'Prime D Rose';
@@ -159,14 +178,14 @@ export function generateBuild(
     teamDependency = 'High';
     insight = 'Theoretical max build. Dominates paint but requires spacing.';
   }
-  
+
   // If CAP mode and was Reproducible, change to CAP Only
   if (mode === 'CAP' && accuracy === 'Reproducible') {
     accuracy = 'CAP Only';
   }
-  
+
   const attributes = generateAttributes(position, overall);
-  
+
   return {
     id: Date.now().toString() + Math.random().toString(36).substr(2, 9),
     name,
@@ -193,14 +212,14 @@ function generateAttributes(position: string, overall: number): BuildAttributes 
   const base = overall - 10;
   const variation = () => Math.floor(Math.random() * 25) + base - 10;
   const cap = (n: number) => Math.min(99, Math.max(25, n));
-  
+
   // Position-specific attribute tendencies
   const isPG = position === 'PG';
   const isSG = position === 'SG';
   const isSF = position === 'SF';
   const isPF = position === 'PF';
   const isC = position === 'C';
-  
+
   return {
     closeShot: cap(variation() + (isC || isPF ? 10 : 0)),
     drivingLayup: cap(variation() + (isPG || isSG ? 10 : 0)),

@@ -1,23 +1,32 @@
 import React, { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Text } from 'react-native';
 import { useBuildStore, generateInitialBuilds } from '../src/store/buildStore';
 import { Colors } from '../src/constants/theme';
+import { FeatureFlags } from '../src/config/features';
 
 export default function RootLayout() {
-  const { builds, addBuild, loadSavedIds } = useBuildStore();
-  
+  const { builds, addBuild, hasHydrated } = useBuildStore();
+
   useEffect(() => {
-    loadSavedIds();
-    
-    // Generate initial builds if empty
-    if (builds.length === 0) {
+    // Wait for hydration, then generate initial builds if empty
+    if (hasHydrated && builds.length === 0) {
       const initialBuilds = generateInitialBuilds();
-      initialBuilds.forEach(build => addBuild(build));
+      initialBuilds.forEach((build) => addBuild(build));
     }
-  }, []);
-  
+  }, [hasHydrated, builds.length]);
+
+  // Show loading while hydrating from AsyncStorage
+  if (!hasHydrated) {
+    return (
+      <View style={styles.loadingContainer}>
+        <StatusBar style="light" />
+        <Text style={styles.loadingText}>Loading...</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <StatusBar style="light" />
@@ -25,7 +34,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: Colors.background },
-          animation: 'none', // Disable animations for Expo Go compatibility
+          animation: FeatureFlags.ENABLE_COMPLEX_ANIMATIONS ? 'slide_from_right' : 'none',
         }}
       />
     </View>
@@ -36,5 +45,15 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  loadingContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    color: Colors.textSecondary,
+    fontSize: 16,
   },
 });

@@ -1,10 +1,118 @@
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import React, { useMemo } from 'react';
+import { View, StyleSheet, Dimensions } from 'react-native';
+import Svg, { Circle, Line, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { Colors } from '../constants/theme';
+import { FeatureFlags } from '../config/features';
 
-// Stubbed for v0.1 - renders nothing to ensure Expo Go compatibility
+const { width, height } = Dimensions.get('window');
+
+interface CircuitDot {
+  id: number;
+  cx: number;
+  cy: number;
+  r: number;
+  opacity: number;
+}
+
+interface CircuitLine {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  opacity: number;
+}
+
 export default function CircuitBackground() {
-  return <View style={styles.container} />;
+  // If circuit background is disabled, render simple background
+  if (!FeatureFlags.ENABLE_CIRCUIT_BACKGROUND) {
+    return <View style={styles.container} />;
+  }
+
+  // Generate circuit pattern data (memoized for performance)
+  const { dots, lines } = useMemo(() => {
+    const generatedDots: CircuitDot[] = [];
+    const generatedLines: CircuitLine[] = [];
+
+    // Generate glowing dots
+    for (let i = 0; i < 25; i++) {
+      generatedDots.push({
+        id: i,
+        cx: Math.random() * width,
+        cy: Math.random() * height,
+        r: Math.random() * 3 + 1.5,
+        opacity: Math.random() * 0.5 + 0.2,
+      });
+    }
+
+    // Generate circuit lines
+    for (let i = 0; i < 12; i++) {
+      const startX = Math.random() * width;
+      const startY = Math.random() * height;
+      const isHorizontal = Math.random() > 0.5;
+      const length = Math.random() * 80 + 40;
+
+      generatedLines.push({
+        id: i,
+        x1: startX,
+        y1: startY,
+        x2: isHorizontal ? startX + length : startX,
+        y2: isHorizontal ? startY : startY + length,
+        opacity: Math.random() * 0.2 + 0.05,
+      });
+    }
+
+    return { dots: generatedDots, lines: generatedLines };
+  }, []);
+
+  return (
+    <View style={styles.container}>
+      <Svg width={width} height={height} style={styles.svg}>
+        <Defs>
+          <RadialGradient id="dotGlow" cx="50%" cy="50%" r="50%">
+            <Stop offset="0%" stopColor={Colors.accent} stopOpacity="0.8" />
+            <Stop offset="100%" stopColor={Colors.accent} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+
+        {/* Circuit Lines */}
+        {lines.map((line) => (
+          <Line
+            key={`line-${line.id}`}
+            x1={line.x1}
+            y1={line.y1}
+            x2={line.x2}
+            y2={line.y2}
+            stroke={Colors.primary}
+            strokeWidth={1}
+            opacity={line.opacity}
+          />
+        ))}
+
+        {/* Glowing Dots */}
+        {dots.map((dot) => (
+          <React.Fragment key={`dot-${dot.id}`}>
+            {/* Glow effect */}
+            <Circle
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r * 3}
+              fill="url(#dotGlow)"
+              opacity={dot.opacity * 0.5}
+            />
+            {/* Core dot */}
+            <Circle
+              cx={dot.cx}
+              cy={dot.cy}
+              r={dot.r}
+              fill={Colors.accent}
+              opacity={dot.opacity}
+            />
+          </React.Fragment>
+        ))}
+      </Svg>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -15,5 +123,10 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: Colors.background,
+  },
+  svg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
   },
 });

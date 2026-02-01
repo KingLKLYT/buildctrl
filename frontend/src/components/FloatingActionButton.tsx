@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, FontSize } from '../constants/theme';
+import { FeatureFlags, shouldAnimate } from '../config/features';
 
 interface FABProps {
   onPress: () => void;
@@ -17,29 +18,29 @@ const RADIAL_OPTIONS = [
 
 export default function FloatingActionButton({ onPress, onLongPressOption }: FABProps) {
   const [showRadial, setShowRadial] = useState(false);
-  
+
   const handleLongPress = () => {
     setShowRadial(true);
   };
-  
+
   const closeRadial = () => {
     setShowRadial(false);
   };
-  
+
   const handleOptionPress = (optionId: string) => {
     closeRadial();
     onLongPressOption(optionId);
   };
-  
-  // Static positions for radial menu (no animations for v0.1)
+
+  // Static positions for radial menu (Expo Go safe - no complex animations)
   const getOptionPosition = (index: number) => {
-    const angle = (-180 + (index * 45)) * (Math.PI / 180);
+    const angle = (-180 + index * 45) * (Math.PI / 180);
     const radius = 100;
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius;
     return { x, y };
   };
-  
+
   return (
     <>
       {/* Main FAB */}
@@ -54,7 +55,7 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
           <Ionicons name={showRadial ? 'close' : 'add'} size={32} color={Colors.text} />
         </View>
       </TouchableOpacity>
-      
+
       {/* Radial Menu Modal */}
       <Modal
         visible={showRadial}
@@ -66,17 +67,14 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
           <View style={styles.radialContainer}>
             {RADIAL_OPTIONS.map((option, index) => {
               const pos = getOptionPosition(index);
-              
+
               return (
                 <View
                   key={option.id}
                   style={[
                     styles.radialOption,
                     {
-                      transform: [
-                        { translateX: pos.x },
-                        { translateY: pos.y },
-                      ],
+                      transform: [{ translateX: pos.x }, { translateY: pos.y }],
                       backgroundColor: option.color,
                     },
                   ]}
@@ -91,7 +89,7 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
                 </View>
               );
             })}
-            
+
             {/* Center close button */}
             <TouchableOpacity style={styles.centerClose} onPress={closeRadial}>
               <Ionicons name="close" size={28} color={Colors.text} />
@@ -114,10 +112,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
+    // Expo Go safe shadows (no complex shadow props)
     elevation: 8,
     zIndex: 100,
   },
@@ -143,10 +138,6 @@ const styles = StyleSheet.create({
     borderRadius: 35,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
     elevation: 5,
   },
   radialOptionInner: {
