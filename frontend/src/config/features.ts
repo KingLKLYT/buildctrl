@@ -1,61 +1,38 @@
-import { Platform } from 'react-native';
-
 /**
  * Feature Flags for BUILDCTRL
  * 
  * EXPO_GO_SAFE: Default mode - no native modules, no complex animations
  * NATIVE_BUILD: Enable advanced features when running as native build
+ * 
+ * v0.1: All animations disabled for Expo Go stability
  */
 
-// Safe detection that works during SSR
-const getAppOwnership = () => {
-  try {
-    // Only try to access Constants on client side
-    if (typeof window !== 'undefined' || Platform.OS !== 'web') {
-      const Constants = require('expo-constants').default;
-      return Constants.appOwnership;
-    }
-  } catch (e) {
-    // Constants not available during SSR
-  }
-  return null;
-};
-
-// Detect if running in Expo Go vs native build
-const appOwnership = getAppOwnership();
-const isExpoGo = appOwnership === 'expo';
-const isNativeBuild = appOwnership === 'standalone' || appOwnership === null;
-
 export const FeatureFlags = {
-  // Animation features
-  ENABLE_REANIMATED: false, // Keep disabled until native build
-  ENABLE_COMPLEX_ANIMATIONS: false, // Disabled for Expo Go safety
-  ENABLE_SPRING_ANIMATIONS: false, // Disabled for Expo Go safety
+  // Animation features - ALL DISABLED for Expo Go
+  ENABLE_REANIMATED: false,
+  ENABLE_COMPLEX_ANIMATIONS: false,
+  ENABLE_SPRING_ANIMATIONS: false,
   
   // Visual features
-  ENABLE_CIRCUIT_BACKGROUND: true, // SVG-based, Expo Go safe
-  ENABLE_BLUR_EFFECTS: false, // Disabled for stability
+  ENABLE_CIRCUIT_BACKGROUND: false, // Stubbed for v0.1
+  ENABLE_BLUR_EFFECTS: false,
   
   // Performance
-  ENABLE_NATIVE_DRIVER: false, // Disabled for Expo Go
+  ENABLE_NATIVE_DRIVER: false,
   
-  // Debug
-  IS_EXPO_GO: isExpoGo,
-  IS_NATIVE_BUILD: isNativeBuild,
-  DEBUG_MODE: typeof __DEV__ !== 'undefined' ? __DEV__ : false,
+  // Runtime detection will be done at component level
+  IS_EXPO_GO: true, // Assume Expo Go for safety
+  IS_NATIVE_BUILD: false,
+  DEBUG_MODE: false,
 };
 
 // Helper to check if animations should be enabled
-export const shouldAnimate = () => {
-  return FeatureFlags.ENABLE_COMPLEX_ANIMATIONS || FeatureFlags.ENABLE_SPRING_ANIMATIONS;
-};
+export const shouldAnimate = () => false;
 
 // Helper to get animation config
-export const getAnimationConfig = () => {
-  return {
-    useNativeDriver: false,
-    duration: 200,
-  };
-};
+export const getAnimationConfig = () => ({
+  useNativeDriver: false,
+  duration: 200,
+});
 
 export default FeatureFlags;
