@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, StyleSheet, Text } from 'react-native';
@@ -8,17 +8,32 @@ import { FeatureFlags } from '../src/config/features';
 
 export default function RootLayout() {
   const { builds, addBuild, hasHydrated } = useBuildStore();
+  const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
-    // Wait for hydration, then generate initial builds if empty
-    if (hasHydrated && builds.length === 0) {
+    // Set a timeout to handle web where hydration might not trigger
+    const timeout = setTimeout(() => {
+      setIsReady(true);
+    }, 1000);
+
+    if (hasHydrated) {
+      clearTimeout(timeout);
+      setIsReady(true);
+    }
+
+    return () => clearTimeout(timeout);
+  }, [hasHydrated]);
+
+  useEffect(() => {
+    // Generate initial builds if empty after ready
+    if (isReady && builds.length === 0) {
       const initialBuilds = generateInitialBuilds();
       initialBuilds.forEach((build) => addBuild(build));
     }
-  }, [hasHydrated, builds.length]);
+  }, [isReady, builds.length]);
 
   // Show loading while hydrating from AsyncStorage
-  if (!hasHydrated) {
+  if (!isReady) {
     return (
       <View style={styles.loadingContainer}>
         <StatusBar style="light" />
