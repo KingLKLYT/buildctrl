@@ -1,7 +1,7 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Animated, Pressable, Modal } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable, Modal } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Colors, Spacing, BorderRadius, FontSize } from '../constants/theme';
+import { Colors, Spacing, FontSize } from '../constants/theme';
 
 interface FABProps {
   onPress: () => void;
@@ -17,39 +17,13 @@ const RADIAL_OPTIONS = [
 
 export default function FloatingActionButton({ onPress, onLongPressOption }: FABProps) {
   const [showRadial, setShowRadial] = useState(false);
-  const scaleAnim = useRef(new Animated.Value(0)).current;
-  const rotateAnim = useRef(new Animated.Value(0)).current;
   
   const handleLongPress = () => {
     setShowRadial(true);
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 50,
-        friction: 7,
-      }),
-      Animated.timing(rotateAnim, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }),
-    ]).start();
   };
   
   const closeRadial = () => {
-    Animated.parallel([
-      Animated.timing(scaleAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-      Animated.timing(rotateAnim, {
-        toValue: 0,
-        duration: 150,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setShowRadial(false));
+    setShowRadial(false);
   };
   
   const handleOptionPress = (optionId: string) => {
@@ -57,10 +31,14 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
     onLongPressOption(optionId);
   };
   
-  const rotation = rotateAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '45deg'],
-  });
+  // Static positions for radial menu (no animations for v0.1)
+  const getOptionPosition = (index: number) => {
+    const angle = (-180 + (index * 45)) * (Math.PI / 180);
+    const radius = 100;
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    return { x, y };
+  };
   
   return (
     <>
@@ -72,42 +50,32 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
         delayLongPress={400}
         activeOpacity={0.8}
       >
-        <Animated.View style={{ transform: [{ rotate: showRadial ? rotation : '0deg' }] }}>
-          <Ionicons name="add" size={32} color={Colors.text} />
-        </Animated.View>
+        <View style={showRadial ? styles.rotated : undefined}>
+          <Ionicons name={showRadial ? 'close' : 'add'} size={32} color={Colors.text} />
+        </View>
       </TouchableOpacity>
       
       {/* Radial Menu Modal */}
       <Modal
         visible={showRadial}
         transparent
-        animationType="none"
+        animationType="fade"
         onRequestClose={closeRadial}
       >
         <Pressable style={styles.overlay} onPress={closeRadial}>
           <View style={styles.radialContainer}>
             {RADIAL_OPTIONS.map((option, index) => {
-              const angle = (-180 + (index * 45)) * (Math.PI / 180);
-              const radius = 100;
-              const x = Math.cos(angle) * radius;
-              const y = Math.sin(angle) * radius;
+              const pos = getOptionPosition(index);
               
               return (
-                <Animated.View
+                <View
                   key={option.id}
                   style={[
                     styles.radialOption,
                     {
                       transform: [
-                        { translateX: scaleAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, x],
-                        })},
-                        { translateY: scaleAnim.interpolate({
-                          inputRange: [0, 1],
-                          outputRange: [0, y],
-                        })},
-                        { scale: scaleAnim },
+                        { translateX: pos.x },
+                        { translateY: pos.y },
                       ],
                       backgroundColor: option.color,
                     },
@@ -120,7 +88,7 @@ export default function FloatingActionButton({ onPress, onLongPressOption }: FAB
                     <Ionicons name={option.icon as any} size={24} color={Colors.text} />
                     <Text style={styles.radialLabel}>{option.label}</Text>
                   </TouchableOpacity>
-                </Animated.View>
+                </View>
               );
             })}
             
@@ -152,6 +120,9 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 8,
     zIndex: 100,
+  },
+  rotated: {
+    transform: [{ rotate: '45deg' }],
   },
   overlay: {
     flex: 1,

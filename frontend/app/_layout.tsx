@@ -25,7 +25,7 @@ export default function RootLayout() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: Colors.background },
-          animation: 'slide_from_right',
+          animation: 'none', // Disable animations for Expo Go compatibility
         }}
       />
     </View>
