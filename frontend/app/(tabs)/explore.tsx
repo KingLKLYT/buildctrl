@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useBuildStore, generateBuild, Build } from '../../src/store/buildStore';
@@ -11,7 +11,7 @@ import FloatingActionButton from '../../src/components/FloatingActionButton';
 export default function ExploreScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { builds, savedBuildIds, toggleSaveBuild, addBuild } = useBuildStore();
+  const { builds, savedBuildIds, toggleSaveBuild, addBuild, hasHydrated } = useBuildStore();
   const [refreshing, setRefreshing] = useState(false);
   
   const onRefresh = useCallback(() => {
